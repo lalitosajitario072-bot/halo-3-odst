@@ -60,8 +60,10 @@ final class TouchControlsView extends View {
             } else if(x<w*.18f && y<h*.42f) {
                 buttons|=y<h*.30f?0x0010:0x0020; // START / BACK
             } else if(x>w*.36f && x<w*.64f && y>h*.78f) {
-                if(x<w*.50f) buttons|=0x0004;
-                else if(x>w*.50f) buttons|=0x0008;
+                if(y>h*.87f) buttons|=0x0002;
+                else if(y<h*.84f) buttons|=0x0001;
+                else if(x<w*.50f) buttons|=0x0004;
+                else buttons|=0x0008;
             }
         }
         publish(); invalidate();
