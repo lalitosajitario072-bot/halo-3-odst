@@ -8,6 +8,7 @@ import android.system.ErrnoException;
 import android.system.Os;
 import java.util.Locale;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 
@@ -34,6 +35,9 @@ public final class OdstGameActivity extends NativeActivity {
             }
         } catch (ErrnoException e) { throw new IllegalStateException(e); }
         super.onCreate(state);
+        // Draw a transparent, multi-touch gamepad above NativeActivity's Vulkan surface.
+        addContentView(new TouchControlsView(this, this),
+                new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
     @Override protected void onResume() {
@@ -80,6 +84,10 @@ public final class OdstGameActivity extends NativeActivity {
         lp.preferredRefreshRate = best.getRefreshRate();
         getWindow().setAttributes(lp);
     }
+
+    // Touch overlay -> virtual XInput state (controller zero).
+    @SuppressWarnings("unused")
+    native void nativeTouchState(float lx, float ly, float rx, float ry, int buttons, int lt, int rt);
 
     // Called via JNI from native when the in-game fps_cap setting changes live.
     @SuppressWarnings("unused")

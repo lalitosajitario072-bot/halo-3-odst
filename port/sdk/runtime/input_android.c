@@ -3,6 +3,7 @@
 #include "../input/port_input.h"
 
 #include <android/keycodes.h>
+#include <jni.h>
 #include <pthread.h>
 #include <time.h>
 
@@ -19,6 +20,29 @@ typedef struct {
 } port_android_pad;
 
 static port_android_pad g_pads[PORT_INPUT_USER_COUNT];
+static short stick(float v);
+
+static port_input_gamepad g_touch_pad;
+static int g_touch_active;
+
+// Called by OdstGameActivity's transparent multi-touch overlay.
+JNIEXPORT void JNICALL
+Java_io_github_summers_1aaron_halo3odst_OdstGameActivity_nativeTouchState(
+    JNIEnv *env, jobject activity, jfloat lx, jfloat ly, jfloat rx, jfloat ry,
+    jint buttons, jint lt, jint rt)
+{
+    (void)env; (void)activity;
+    pthread_mutex_lock(&g_pad_lock);
+    g_touch_pad.thumb_lx = stick(lx);
+    g_touch_pad.thumb_ly = stick(ly);
+    g_touch_pad.thumb_rx = stick(rx);
+    g_touch_pad.thumb_ry = stick(ry);
+    g_touch_pad.buttons = (unsigned short)buttons;
+    g_touch_pad.left_trigger = (unsigned char)(lt < 0 ? 0 : lt > 255 ? 255 : lt);
+    g_touch_pad.right_trigger = (unsigned char)(rt < 0 ? 0 : rt > 255 ? 255 : rt);
+    g_touch_active = 1;
+    pthread_mutex_unlock(&g_pad_lock);
+}
 
 static port_android_pad *lookup_pad(int32_t device)
 {
@@ -148,7 +172,16 @@ int port_input_hardware_state(unsigned long user, port_input_gamepad *out, int p
     pthread_mutex_lock(&g_pad_lock);
     port_android_pad *pad = &g_pads[user];
     *out = pad->state;
-    if (poll && pad->connected) {
+    if (user == 0 && g_touch_active) {
+        out->buttons |= g_touch_pad.buttons;
+        if (g_touch_pad.left_trigger > out->left_trigger) out->left_trigger = g_touch_pad.left_trigger;
+        if (g_touch_pad.right_trigger > out->right_trigger) out->right_trigger = g_touch_pad.right_trigger;
+        if (g_touch_pad.thumb_lx) out->thumb_lx = g_touch_pad.thumb_lx;
+        if (g_touch_pad.thumb_ly) out->thumb_ly = g_touch_pad.thumb_ly;
+        if (g_touch_pad.thumb_rx) out->thumb_rx = g_touch_pad.thumb_rx;
+        if (g_touch_pad.thumb_ry) out->thumb_ry = g_touch_pad.thumb_ry;
+    }
+    if (poll && (pad->connected || (user == 0 && g_touch_active))) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
         unsigned long long ms = (unsigned long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
@@ -157,7 +190,7 @@ int port_input_hardware_state(unsigned long user, port_input_gamepad *out, int p
         pad->last_poll = ms;
         pad->taps = 0;
     }
-    int connected = pad->connected;
+    int connected = pad->connected || (user == 0 && g_touch_active);
     pthread_mutex_unlock(&g_pad_lock);
     return connected;
 }
@@ -175,5 +208,7 @@ void port_input_hardware_shutdown(void)
     pthread_mutex_lock(&g_pad_lock);
     for (unsigned i = 0; i < PORT_INPUT_USER_COUNT; i++)
         g_pads[i] = (port_android_pad){0};
+    g_touch_pad = (port_input_gamepad){0};
+    g_touch_active = 0;
     pthread_mutex_unlock(&g_pad_lock);
 }
