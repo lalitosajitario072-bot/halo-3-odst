@@ -3,6 +3,7 @@
 #include "../input/port_input.h"
 
 #include <android/keycodes.h>
+#include <jni.h>
 #include <pthread.h>
 #include <time.h>
 
@@ -19,6 +20,7 @@ typedef struct {
 } port_android_pad;
 
 static port_android_pad g_pads[PORT_INPUT_USER_COUNT];
+static short stick(float v);
 
 static port_input_gamepad g_touch_pad;
 static int g_touch_active;
@@ -31,7 +33,6 @@ Java_io_github_summers_1aaron_halo3odst_OdstGameActivity_nativeTouchState(
 {
     (void)env; (void)activity;
     pthread_mutex_lock(&g_pad_lock);
-    unsigned short before = g_touch_pad.buttons;
     g_touch_pad.thumb_lx = stick(lx);
     g_touch_pad.thumb_ly = stick(ly);
     g_touch_pad.thumb_rx = stick(rx);
@@ -39,7 +40,6 @@ Java_io_github_summers_1aaron_halo3odst_OdstGameActivity_nativeTouchState(
     g_touch_pad.buttons = (unsigned short)buttons;
     g_touch_pad.left_trigger = (unsigned char)(lt < 0 ? 0 : lt > 255 ? 255 : lt);
     g_touch_pad.right_trigger = (unsigned char)(rt < 0 ? 0 : rt > 255 ? 255 : rt);
-    g_touch_pad.buttons |= before & (unsigned short)~buttons;
     g_touch_active = 1;
     pthread_mutex_unlock(&g_pad_lock);
 }
