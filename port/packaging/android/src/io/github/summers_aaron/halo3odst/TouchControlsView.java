@@ -69,8 +69,18 @@ final class TouchControlsView extends View {
         publish(); invalidate();
     }
 
+    private boolean isControlZone(float x, float y) {
+        float w=getWidth(), h=getHeight();
+        return (x < w*.34f && y > h*.48f) ||
+               (x > w*.66f && y > h*.24f) ||
+               (y < h*.24f && (x < w*.43f || x > w*.57f)) ||
+               (x < w*.18f && y < h*.42f) ||
+               (x > w*.36f && x < w*.64f && y > h*.78f);
+    }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         int a=e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN && !isControlZone(e.getX(), e.getY())) return false;
         if(a==MotionEvent.ACTION_DOWN || a==MotionEvent.ACTION_POINTER_DOWN ||
            a==MotionEvent.ACTION_MOVE || a==MotionEvent.ACTION_UP ||
            a==MotionEvent.ACTION_POINTER_UP || a==MotionEvent.ACTION_CANCEL) {
